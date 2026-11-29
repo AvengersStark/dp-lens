@@ -17,8 +17,11 @@ describe('staged releases', () => {
     expect(STEPS.filter((s) => isReleased(s.id, 1)).map((s) => s.id)).toEqual(['p1-watch', 'p1-predict']);
   });
 
-  it('defaults to M2 and releases its learning experience without M3 assessments', () => {
-    expect(STAGE).toBe(2);
+  it('defaults to M3', () => {
+    expect(STAGE).toBe(3);
+  });
+
+  it('M2 releases its learning experience without M3 assessments', () => {
     expect(STEPS.filter((s) => isReleased(s.id, 2)).map((s) => s.id)).toEqual([
       'p1-watch', 'p1-predict', 'p2-predict', 'p1-build', 'p1-explain', 'p1-write', 'p2-write', 'reflect',
     ]);
@@ -26,6 +29,13 @@ describe('staged releases', () => {
     expect(pageReleased('teacher', 2)).toBe(false);
     expect(isUnlocked(learner({}, true), 'post', 2)).toBe(false);
     expect(isUnlocked(learner({}, true), 'p3-write', 2)).toBe(false);
+  });
+
+  it('M3 adds the complete knapsack, the Unit Check and the teacher view', () => {
+    expect(STEPS.filter((s) => !isReleased(s.id, 3)).map((s) => s.id)).toEqual([]);
+    expect(pageReleased('teacher', 3)).toBe(true);
+    expect(isUnlocked(learner({}, true), 'post', 3)).toBe(true);
+    expect(nextStep('reflect', 3)?.id).toBe('post');
   });
 
   it('an unreleased step never blocks the steps after it', () => {

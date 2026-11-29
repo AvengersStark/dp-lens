@@ -6,6 +6,7 @@ import { DesignNote } from '../components/DesignNote';
 import { Callout, PageHead } from '../components/ui';
 import { CODES, type Code, SLOTS, SLOT_LABEL, type Slot } from '../lib/codes';
 import { logEvent, readLog } from '../lib/log';
+import { STAGE } from '../lib/stage';
 import { markDone, nextStep } from '../lib/store';
 
 function record() {
@@ -117,7 +118,7 @@ export function Reflect() {
       </section>
       {saved && (
         <Callout tone="good" title="Saved.">
-          <p>Use Export log to share this reflection with your teacher. The error board opens in Milestone 3; nothing is sent automatically.</p>
+          <p>{STAGE < 3 ? 'Use Export log to share this reflection with your teacher. The error board opens in Milestone 3; nothing is sent automatically.' : 'Use Export log to share this reflection with your teacher, who loads the file into the error board. Nothing is sent automatically.'}</p>
           {next && (
             <a class="btn btn-primary" href={next.route}>
               Next: {next.title} →

@@ -31,7 +31,7 @@ const PHASES: { title: string; note: string; rows: Row[] }[] = [
         time: '10 min',
         activity: 'Watch the worked example and answer the six self-explanation questions',
         app: { label: 'Watch', href: '#/watch' },
-        teacher: 'Discusses exported logs with learners; the error board opens in Milestone 3.',
+        teacher: STAGE < 3 ? 'Discusses exported logs with learners; the error board opens in Milestone 3.' : 'Loads the exported logs into the error board before class.',
         alone: 'Press Play; answer at least one question wrong on purpose.',
       },
     ],
@@ -140,6 +140,14 @@ export function LessonPlan() {
           <p>Before class: Watch. In class: Predict, Build, and Explain. After class: Write and Reflect.</p>
           <p class="small">The full lesson below also shows the planned assessments. Pretest, posttest, complete knapsack, and Teacher view open in Milestone 3. For the first ten minutes of class now, discuss a learner’s Watch answer by screen sharing.</p>
           <p class="small">Reviewing alone? Turn on the reviewer pass on the Unit path to visit the released activities in any order. Try a wrong rule, repair it, then explain what changed.</p>
+        </section>
+      )}
+      {STAGE === 3 && (
+        <section class="card">
+          <h2 class="card-title">Milestone 3: try the assessments</h2>
+          <p>New in this version: the Unit Check pretest and posttest, the complete knapsack, and the Teacher view.</p>
+          <p class="small">The Unit Check gives no feedback. Your pretest and posttest use opposite forms, A and B. Open Teacher view and load the demo data to see the error board; the demo learners are invented, not results.</p>
+          <p class="small">Reviewing alone? Turn on the reviewer pass on the Unit path to visit every activity in any order.</p>
         </section>
       )}
       {PHASES.map((ph) => (

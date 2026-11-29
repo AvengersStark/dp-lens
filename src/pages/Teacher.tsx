@@ -227,6 +227,7 @@ export function Teacher() {
 
           <section class="card">
             <h2 class="card-title">Self-explanation questions, most missed first</h2>
+            {board.questions.size === 0 && <p class="muted small">No answers yet.</p>}
             <div class="qstats">
               {[...board.questions.entries()]
                 .sort((a, b) => a[1].right / a[1].n - b[1].right / b[1].n)
