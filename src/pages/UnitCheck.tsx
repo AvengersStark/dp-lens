@@ -89,7 +89,7 @@ export function UnitCheck({ phase }: { phase: 'pre' | 'post' }) {
   return (
     <div class="page narrow">
       <PageHead kicker={`Test mode · form ${formId} · no feedback`} title={title}>
-        About 20 minutes. You will not see whether answers are right until your teacher scores them. Answer in the notation, in pseudocode, or in plain words.
+        About 20 minutes. You will not see whether answers are right until your teacher scores them. Answer in the notation, in pseudocode, or in plain words (English or Chinese).
       </PageHead>
       <DesignNote id="check" />
       <div class="timer" aria-live="off">
