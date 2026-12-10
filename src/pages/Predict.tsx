@@ -110,7 +110,10 @@ export function Predict({ view }: { view: ViewKind }) {
         </div>
       )}
 
-      {view === '1d' && (mastered || alreadyDone) && (
+      {view === '1d' && app.reviewer && !mastered && !alreadyDone && (
+        <p class="small muted">Reviewer pass: the experiment below normally opens after three cells in a row are right on the first try.</p>
+      )}
+      {view === '1d' && (mastered || alreadyDone || app.reviewer) && (
         <ForwardExperiment
           done={experimentDone || alreadyDone}
           onDone={() => {

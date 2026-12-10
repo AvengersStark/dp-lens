@@ -77,7 +77,7 @@ export const DESIGN_NOTES: Record<NoteId, Note[]> = {
     { principle: 'Formative assessment (Black & Wiliam, 1998)', behavior: 'Coded errors from every mode are ranked, and the top three become the opening debrief.' },
     { principle: 'Teaching presence (Garrison, Anderson & Archer, 2000)', behavior: 'The board turns “I cannot see scratch work over video” into a concrete plan for the first ten minutes.' },
     { principle: 'Evaluation data (Paas, 1992)', behavior: 'The mental effort ratings collected after each mode are summarized here.' },
-    { principle: 'Analytic rubric with anchors; inter-rater reliability', behavior: 'Each open answer is scored 0, 1 or 2 next to its anchor. The rater name goes into the exported item scores, so a second rater’s file can be compared (Cohen’s kappa).' },
+    { principle: 'Analytic rubric with anchors; inter-rater reliability', behavior: 'Each open answer is scored 0, 1 or 2 next to its anchor. The rater name goes into the exported item scores, so a second rater’s file can be compared (Cohen’s kappa). Blind scoring hides each learner’s version from the rater.' },
     { principle: 'Evaluation data export', behavior: 'One row per learner and test, with the version (full or view-only), the form and the part scores, ready for the ANCOVA in the evaluation plan.' },
   ],
   study: [

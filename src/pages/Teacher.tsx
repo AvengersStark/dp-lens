@@ -179,6 +179,7 @@ export function Teacher() {
   const [openTests, setOpenTests] = useState<string | null>(null);
   const [scores, setScores] = useState<Scores>(loadScores);
   const [rater, setRater] = useState(loadRater);
+  const [blind, setBlind] = useState(false);
   const setScore = (key: string, v: number | null) => {
     const next = { ...scores };
     if (v === null) delete next[key];
@@ -426,6 +427,10 @@ export function Teacher() {
                 />
               </label>
             </div>
+            <label class="switch small">
+              <input type="checkbox" checked={blind} onChange={(e) => setBlind((e.target as HTMLInputElement).checked)} />
+              <span>Blind scoring: hide each learner’s version and survey, as the second rater should</span>
+            </label>
             <p class="small muted">
               Trace and the Debug line are scored automatically. Press <b>Score</b> to rate the open parts 0, 1 or 2 against the rubric anchors; scores are saved in this browser. Total = {MAX.total} points.
             </p>
@@ -434,12 +439,12 @@ export function Teacher() {
                 <thead>
                   <tr>
                     <th scope="col">Learner</th>
-                    <th scope="col">Version</th>
+                    {!blind && <th scope="col">Version</th>}
                     <th scope="col">Pretest</th>
                     <th scope="col">Total /{MAX.total}</th>
                     <th scope="col">Posttest</th>
                     <th scope="col">Total /{MAX.total}</th>
-                    <th scope="col">SUS</th>
+                    {!blind && <th scope="col">SUS</th>}
                     <th scope="col">Open answers</th>
                   </tr>
                 </thead>
@@ -454,12 +459,12 @@ export function Teacher() {
                       <Fragment key={r.who}>
                         <tr>
                           <td>{r.who}</td>
-                          <td>{r.condition === 'view' ? 'view-only' : 'full'}</td>
+                          {!blind && <td>{r.condition === 'view' ? 'view-only' : 'full'}</td>}
                           <td>{r.pre ? `form ${r.pre.form}` : '—'}</td>
                           <td>{cell(r.pre)}</td>
                           <td>{r.post ? `form ${r.post.form}` : '—'}</td>
                           <td>{cell(r.post)}</td>
-                          <td>{r.sus ?? '—'}</td>
+                          {!blind && <td>{r.sus ?? '—'}</td>}
                           <td>
                             {(r.pre || r.post) && (
                               <button class="btn btn-quiet" onClick={() => setOpenTests(openTests === r.who ? null : r.who)}>
@@ -470,7 +475,7 @@ export function Teacher() {
                         </tr>
                         {openTests === r.who && (
                           <tr>
-                            <td colSpan={8}>
+                            <td colSpan={blind ? 6 : 8}>
                               {([r.pre, r.post] as (TestData | undefined)[]).map((t, k) => (t ? <ScoreTest key={k} who={r.who} t={t} scores={scores} onScore={setScore} /> : null))}
                             </td>
                           </tr>
@@ -484,6 +489,17 @@ export function Teacher() {
             <p class="small muted">{RUBRIC.scale}</p>
           </section>
 
+          {blind && (
+            <section class="card">
+              <h2 class="card-title">Second rater</h2>
+              <p class="small">When every answer is scored, export your item scores and send the file back; the analysis compares the two raters (Cohen’s kappa).</p>
+              <button class="btn btn-primary" onClick={() => download(`dplens-item-scores-${(rater || 'rater').replace(/[^A-Za-z0-9_-]+/g, '_')}.csv`, itemScoresCsv(board.tests, scores, rater || 'rater'))}>
+                Export item scores (CSV)
+              </button>
+            </section>
+          )}
+
+          {!blind && (
           <section class="card">
             <h2 class="card-title">Evaluation data</h2>
             <p class="small">
@@ -523,7 +539,9 @@ export function Teacher() {
               </button>
             </div>
           </section>
+          )}
 
+          {!blind && (
           <section class="card">
             <h2 class="card-title">Usability survey (SUS)</h2>
             {board.surveys.length === 0 ? (
@@ -561,6 +579,7 @@ export function Teacher() {
               </>
             )}
           </section>
+          )}
         </>
       )}
     </div>
