@@ -21,6 +21,7 @@ export type EventType =
   | 'effort'
   | 'articulate'
   | 'reflection'
+  | 'survey'
   | 'step_done';
 
 export interface LogEvent {
@@ -37,6 +38,8 @@ export interface LogFile {
   nickname: string;
   sessionId: string;
   exportedAt: string;
+  /** The evaluation arm: "full" DP Lens or the "view"-only comparison version. */
+  condition: 'full' | 'view';
   demo?: boolean;
   events: LogEvent[];
 }
@@ -73,7 +76,7 @@ export function clearLog(): void {
 
 export function buildLogFile(): LogFile {
   const s = getState();
-  return { app: 'dp-lens', version: 1, nickname: s.nickname, sessionId: s.sessionId, exportedAt: new Date().toISOString(), events: readLog() };
+  return { app: 'dp-lens', version: 1, nickname: s.nickname, sessionId: s.sessionId, exportedAt: new Date().toISOString(), condition: s.condition ?? 'full', events: readLog() };
 }
 
 export function downloadLog(): void {
@@ -96,6 +99,7 @@ export function parseLogFile(text: string): LogFile {
     nickname: String(data.nickname ?? 'unknown'),
     sessionId: String(data.sessionId ?? ''),
     exportedAt: String(data.exportedAt ?? ''),
+    condition: data.condition === 'view' ? 'view' : 'full',
     demo: !!data.demo,
     events: data.events as LogEvent[],
   };

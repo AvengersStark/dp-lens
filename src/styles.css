@@ -2083,3 +2083,99 @@ table.lesson th:nth-child(3) {
     display: inline-block;
   }
 }
+
+/* Final version: the evaluation's version picker, the SUS survey, rubric scoring. */
+
+.condition-pick {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.condition-pick .switch {
+  align-items: flex-start;
+  font-weight: 400;
+}
+
+.condition-pick .switch input {
+  flex: none;
+  margin-top: 2px;
+}
+
+.sus {
+  margin: 0;
+  padding-left: 22px;
+  display: grid;
+  gap: 14px;
+}
+
+.sus-q {
+  margin: 0 0 6px;
+  font-weight: 600;
+}
+
+.sus-scale {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.score-items {
+  list-style: none;
+  margin: 8px 0 16px;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.score-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'q seg'
+    'a seg'
+    'anchor seg';
+  column-gap: 16px;
+  row-gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.score-q {
+  grid-area: q;
+}
+
+.score-a {
+  grid-area: a;
+  white-space: pre-wrap;
+}
+
+.score-anchor {
+  grid-area: anchor;
+}
+
+.score-seg {
+  grid-area: seg;
+  align-self: center;
+}
+
+@media (max-width: 640px) {
+  .score-item {
+    grid-template-columns: 1fr;
+    grid-template-areas: 'q' 'a' 'anchor' 'seg';
+  }
+  .score-seg {
+    justify-self: start;
+  }
+}
+
+.side pre.code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}

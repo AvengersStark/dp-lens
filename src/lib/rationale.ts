@@ -1,7 +1,7 @@
 // Design notes for reviewers: on each page, which course principle the page enacts and
 // where to see it happen. Shown only with the reviewer pass on, so learners never see them.
 
-export type NoteId = 'home' | 'watch' | 'predict' | 'predictArray' | 'build' | 'explain' | 'write' | 'reflect' | 'check' | 'teacher' | 'lesson';
+export type NoteId = 'home' | 'watch' | 'predict' | 'predictArray' | 'build' | 'explain' | 'write' | 'reflect' | 'check' | 'teacher' | 'lesson' | 'study' | 'survey';
 
 export interface Note {
   /** The principle, with its source. */
@@ -77,6 +77,17 @@ export const DESIGN_NOTES: Record<NoteId, Note[]> = {
     { principle: 'Formative assessment (Black & Wiliam, 1998)', behavior: 'Coded errors from every mode are ranked, and the top three become the opening debrief.' },
     { principle: 'Teaching presence (Garrison, Anderson & Archer, 2000)', behavior: 'The board turns “I cannot see scratch work over video” into a concrete plan for the first ten minutes.' },
     { principle: 'Evaluation data (Paas, 1992)', behavior: 'The mental effort ratings collected after each mode are summarized here.' },
+    { principle: 'Analytic rubric with anchors; inter-rater reliability', behavior: 'Each open answer is scored 0, 1 or 2 next to its anchor. The rater name goes into the exported item scores, so a second rater’s file can be compared (Cohen’s kappa).' },
+    { principle: 'Evaluation data export', behavior: 'One row per learner and test, with the version (full or view-only), the form and the part scores, ready for the ANCOVA in the evaluation plan.' },
+  ],
+  study: [
+    { principle: 'The comparison condition of the evaluation', behavior: 'Same problems, same animation, same explanations as the full version, but nothing to predict, build or write and no feedback. It isolates the claim that learner activity, not the visuals, drives learning.' },
+    { principle: 'Engagement taxonomy (Naps et al., 2003)', behavior: 'This version stops at “viewing”; the full version climbs to “responding” and “constructing”.' },
+    { principle: 'A fair control (Shadish, Cook & Campbell, 2002)', behavior: 'A no-tool control would confound activity with novelty and time on task; this one keeps the content, the look and the suggested time the same.' },
+  ],
+  survey: [
+    { principle: 'System Usability Scale (Brooke, 1996)', behavior: 'Ten standard items, scored 0 to 100. Used for the classmate beta test and as a secondary measure in both versions.' },
+    { principle: 'Usability is not learning', behavior: 'A high SUS score says the tool is easy to use, not that it teaches; the Unit Check answers that question.' },
   ],
   lesson: [
     { principle: 'Cognitive apprenticeship (Collins et al., 1989)', behavior: 'Modeling at home, coaching in class, fading after class, with articulation and reflection built in.' },

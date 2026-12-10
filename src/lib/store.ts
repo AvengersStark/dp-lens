@@ -16,9 +16,21 @@ export type StepId =
   | 'p3-build'
   | 'p3-write'
   | 'reflect'
-  | 'post';
+  | 'post'
+  | 'survey'
+  | 'v-table'
+  | 'v-array'
+  | 'v-complete';
 
-export type Mode = 'Test' | 'Watch' | 'Predict' | 'Build' | 'Write' | 'Explain' | 'Reflect';
+export type Mode = 'Test' | 'Watch' | 'Predict' | 'Build' | 'Write' | 'Explain' | 'Reflect' | 'Study' | 'Survey';
+
+/**
+ * The two arms of the evaluation. "full" is DP Lens as designed. "view" is the
+ * comparison condition: the same problems, animations and explanations, but no
+ * prediction prompts, no Build, no Write and no feedback; it shows the finished card
+ * and code instead. Both arms take the same Unit Check.
+ */
+export type Condition = 'full' | 'view';
 
 export interface StepInfo {
   id: StepId;
@@ -50,7 +62,26 @@ export const STEPS: StepInfo[] = [
   { id: 'p3-write', phase: 'after', mode: 'Write', problem: PROBLEM_NAMES.p3, title: 'Write the complete knapsack', minutes: 8, route: '#/write/complete', blurb: 'One array, items can repeat. Pick the loop direction.' },
   { id: 'reflect', phase: 'after', mode: 'Reflect', problem: 'Whole unit', title: 'Reflect on your hardest slot', minutes: 5, route: '#/reflect', blurb: 'See your own error record, then write three sentences about the slot you missed most.' },
   { id: 'post', phase: 'later', mode: 'Test', problem: 'Unit Check', title: 'Posttest', minutes: 20, route: '#/check/post', blurb: 'The parallel form of the Unit Check. No feedback.' },
+  { id: 'survey', phase: 'later', mode: 'Survey', problem: 'Whole unit', title: 'Rate DP Lens', minutes: 3, route: '#/survey', blurb: 'Ten quick usability questions (the System Usability Scale) and two open questions.' },
 ];
+
+/** The view-only path of the comparison condition. Pretest, posttest and survey are shared. */
+export const VIEW_STEPS: StepInfo[] = [
+  STEPS[0],
+  { ...STEPS[1], blurb: 'The table fills one cell at a time. Each pause shows the reason for the step.' },
+  { id: 'v-table', phase: 'in', mode: 'Study', problem: PROBLEM_NAMES.p1, title: 'Study the solution', minutes: 25, route: '#/study/table', blurb: 'The finished spec card, the code, and a new table filled step by step with explanations.' },
+  { id: 'v-array', phase: 'in', mode: 'Study', problem: PROBLEM_NAMES.p2, title: 'Study the one-array version', minutes: 25, route: '#/study/array', blurb: 'The same problem in one array, and what goes wrong when the loop runs forward.' },
+  { id: 'v-complete', phase: 'after', mode: 'Study', problem: PROBLEM_NAMES.p3, title: 'Study the complete knapsack', minutes: 20, route: '#/study/complete', blurb: 'Items can repeat: the finished card, the code, and the table filled step by step.' },
+  STEPS[STEPS.length - 2],
+  STEPS[STEPS.length - 1],
+];
+
+export function pathFor(condition: Condition): StepInfo[] {
+  return condition === 'view' ? VIEW_STEPS : STEPS;
+}
+
+/** Every step of either path, for looking up a step's mode or title by id. */
+export const ALL_STEPS: StepInfo[] = [...STEPS, ...VIEW_STEPS.filter((v) => !STEPS.some((s) => s.id === v.id))];
 
 /** How much support each mode gives, for the fading display (4 = most). */
 export const SUPPORT: Partial<Record<Mode, number>> = { Watch: 4, Predict: 3, Build: 2, Write: 1 };
@@ -78,6 +109,7 @@ export interface AppState {
   done: Partial<Record<StepId, boolean>>;
   watchSkipped: boolean;
   tests: { pre?: TestRecord; post?: TestRecord };
+  condition: Condition;
 }
 
 const KEY = 'dplens.state.v1';
@@ -91,13 +123,28 @@ function fresh(): AppState {
     done: {},
     watchSkipped: false,
     tests: {},
+    condition: conditionFromUrl() ?? 'full',
   };
+}
+
+/** `?condition=view` (or `full`) in the link sets the evaluation arm, as a study would assign it. */
+export function conditionFromUrl(): Condition | null {
+  try {
+    const c = new URLSearchParams(location.search).get('condition');
+    return c === 'view' || c === 'full' ? c : null;
+  } catch {
+    return null;
+  }
 }
 
 function load(): AppState {
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) return { ...fresh(), ...JSON.parse(raw) };
+    if (raw) {
+      const saved = { ...fresh(), ...JSON.parse(raw) } as AppState;
+      const fromUrl = conditionFromUrl();
+      return fromUrl ? { ...saved, condition: fromUrl } : saved;
+    }
   } catch {
     // Private windows can block storage; the app still works for this visit.
   }
@@ -125,9 +172,9 @@ export function markDone(id: StepId): void {
   if (!state.done[id]) setState({ done: { ...state.done, [id]: true } });
 }
 
-/** Clears progress only; the nickname, theme and reviewer pass are viewing settings and stay. */
+/** Clears progress only; the nickname, theme, reviewer pass and condition are settings and stay. */
 export function resetProgress(): void {
-  setState({ ...fresh(), nickname: state.nickname, theme: state.theme, reviewer: state.reviewer });
+  setState({ ...fresh(), nickname: state.nickname, theme: state.theme, reviewer: state.reviewer, condition: state.condition });
 }
 
 export function useAppState(): AppState {
@@ -148,15 +195,18 @@ export function useAppState(): AppState {
  */
 export function isUnlocked(s: AppState, id: StepId, stage = STAGE): boolean {
   if (!isReleased(id, stage)) return false;
+  const path = pathFor(s.condition ?? 'full');
+  const k = path.findIndex((x) => x.id === id);
+  if (k < 0) return false;
   if (s.reviewer) return true;
-  const k = STEPS.findIndex((x) => x.id === id);
-  return STEPS.slice(0, k).every((x) => !isReleased(x.id, stage) || !!s.done[x.id]);
+  return path.slice(0, k).every((x) => !isReleased(x.id, stage) || !!s.done[x.id]);
 }
 
-/** The next step that is released in this version, if any. */
-export function nextStep(id: StepId, stage = STAGE): StepInfo | null {
-  const k = STEPS.findIndex((x) => x.id === id);
-  return STEPS.slice(k + 1).find((x) => isReleased(x.id, stage)) ?? null;
+/** The next step on the learner's path that is released in this version, if any. */
+export function nextStep(id: StepId, stage = STAGE, condition: Condition = state.condition ?? 'full'): StepInfo | null {
+  const path = pathFor(condition);
+  const k = path.findIndex((x) => x.id === id);
+  return path.slice(k + 1).find((x) => isReleased(x.id, stage)) ?? null;
 }
 
 /** Pretest and posttest use opposite forms, counterbalanced by nickname. */

@@ -6,15 +6,23 @@ import { DesignNote } from '../components/DesignNote';
 import { Badge, Callout } from '../components/ui';
 import { clearLog, logEvent } from '../lib/log';
 import { STAGE, isReleased, opensIn, pageReleased, stageLabel } from '../lib/stage';
-import { PHASES, STEPS, SUPPORT, type StepId, isUnlocked, resetProgress, setState, useAppState } from '../lib/store';
+import { PHASES, SUPPORT, type StepId, isUnlocked, pathFor, resetProgress, setState, useAppState } from '../lib/store';
 
 const TOUR: { href: string; label: string; text: string; step?: StepId; page?: 'lesson' | 'teacher' }[] = [
+  { href: '#/lesson', label: 'Lesson plan', text: 'how the steps fit around the live class.', page: 'lesson' },
+  { href: '#/check/pre', label: 'Pretest', text: 'look at the four parts; submit, even half done.', step: 'pre' },
   { href: '#/watch', label: 'Watch', text: 'press Play; answer one question wrong on purpose.', step: 'p1-watch' },
+  { href: '#/study/table', label: 'Study the solution', text: 'the same table as Predict, shown instead of asked.', step: 'v-table' },
+  { href: '#/study/array', label: 'Study the one-array version', text: 'step to the end: the forward-loop double count is shown, not predicted.', step: 'v-array' },
+  { href: '#/study/complete', label: 'Study the complete knapsack', text: 'the finished card and code.', step: 'v-complete' },
   { href: '#/predict/table', label: 'Predict cells', text: 'make a mistake on purpose, then ask for hints.', step: 'p1-predict' },
+  { href: '#/predict/array', label: 'Predict in one array', text: 'scroll down and run the forward-loop experiment.', step: 'p2-predict' },
   { href: '#/build/table', label: 'Build the spec card', text: 'put in a trap block and run the card.', step: 'p1-build' },
   { href: '#/write/array', label: 'Write the one-array version', text: 'try “j from w[i] up to W” first.', step: 'p2-write' },
-  { href: '#/teacher', label: 'Teacher view', text: 'load the demo data.', page: 'teacher' },
-  { href: '#/lesson', label: 'Lesson plan', text: 'how the steps fit into the live class.', page: 'lesson' },
+  { href: '#/reflect', label: 'Reflect', text: 'see your own errors, sorted by slot.', step: 'reflect' },
+  { href: '#/check/post', label: 'Posttest', text: 'the other form; no feedback.', step: 'post' },
+  { href: '#/survey', label: 'Rate DP Lens', text: 'ten usability questions (SUS).', step: 'survey' },
+  { href: '#/teacher', label: 'Teacher view', text: 'load the demo data and your own log; score one answer with the rubric.', page: 'teacher' },
 ];
 
 const FADING: { mode: 'Watch' | 'Predict' | 'Build' | 'Write'; what: string; engagement: string }[] = [
@@ -68,9 +76,11 @@ export function Home() {
     logEvent('session_start', 'home', { nickname: nick, userAgent: navigator.userAgent });
   };
 
-  const released = STEPS.filter((s) => isReleased(s.id));
+  const path = pathFor(app.condition);
+  const viewOnly = app.condition === 'view';
+  const released = path.filter((s) => isReleased(s.id));
   const doneCount = released.filter((s) => app.done[s.id]).length;
-  const tour = TOUR.filter((t) => (t.step ? isReleased(t.step) : pageReleased(t.page!)));
+  const tour = TOUR.filter((t) => (t.step ? isReleased(t.step) && path.some((p) => p.id === t.step) : pageReleased(t.page!)));
 
   return (
     <div class="page">
@@ -79,8 +89,9 @@ export function Home() {
           <div class="kicker">A step-based tutor for knapsack dynamic programming</div>
           <h1 class="hero-title">See every step of the DP.</h1>
           <p class="lede">
-            DP Lens breaks a dynamic program into five slots — state, base case, transition, evaluation order, answer — and checks your reasoning one cell at a time. Support fades as you go: watch,
-            predict, build, then write.
+            {viewOnly
+              ? 'DP Lens breaks a dynamic program into five slots — state, base case, transition, evaluation order, answer — and shows how every cell of the table is filled, one step at a time.'
+              : 'DP Lens breaks a dynamic program into five slots — state, base case, transition, evaluation order, answer — and checks your reasoning one cell at a time. Support fades as you go: watch, predict, build, then write.'}
           </p>
         </div>
         <form class="card nick-form" onSubmit={start}>
@@ -101,7 +112,7 @@ export function Home() {
             <h2>Unit path</h2>
             <span class="muted">
               {doneCount} of {released.length} steps done
-              {STAGE < 4 && ` · ${stageLabel()}: ${STEPS.length - released.length} more steps open at later milestones`}
+              {STAGE < 4 && ` · ${stageLabel()}: ${path.length - released.length} more steps open at later milestones`}
             </span>
           </div>
 
@@ -111,13 +122,31 @@ export function Home() {
               <input type="checkbox" checked={app.reviewer} onChange={(e) => setState({ reviewer: (e.target as HTMLInputElement).checked })} />
               <span>Reviewer pass: unlock every step</span>
             </label>
+            {app.reviewer && STAGE >= 4 && (
+              <div class="condition-pick" role="radiogroup" aria-label="Version for the evaluation">
+                <div class="kicker">Version (the two arms of the evaluation)</div>
+                <label class="switch">
+                  <input type="radio" name="condition" checked={!viewOnly} onChange={() => setState({ condition: 'full' })} />
+                  <span>
+                    <b>Full DP Lens</b> (treatment): Watch with questions, Predict, Build, Explain, Write, Reflect
+                  </span>
+                </label>
+                <label class="switch">
+                  <input type="radio" name="condition" checked={viewOnly} onChange={() => setState({ condition: 'view' })} />
+                  <span>
+                    <b>View-only</b> (comparison): the same problems and explanations, shown as finished solutions; nothing to predict, build or write, and no feedback
+                  </span>
+                </label>
+                <p class="small muted">In a study the link sets the version (…/dp-lens/?condition=view), so learners never choose. Both versions take the same Unit Check.</p>
+              </div>
+            )}
             {app.reviewer && (
               <div class="tour">
-                <div class="kicker">{tour.length > 3 ? 'A 15-minute tour' : 'A short tour'}</div>
+                <div class="kicker">{viewOnly ? 'The view-only version' : tour.length > 3 ? 'A 20-minute tour' : 'A short tour'}</div>
                 <ol>
                   {tour.map((t) => (
                     <li key={t.href}>
-                      <a href={t.href}>{t.label}</a>: {t.text}
+                      <a href={t.href}>{t.label}</a>: {viewOnly && t.step === 'p1-watch' ? 'press Play; each pause shows the reason instead of asking for it.' : t.text}
                     </li>
                   ))}
                 </ol>
@@ -126,7 +155,7 @@ export function Home() {
           </Callout>
           <DesignNote id="home" />
 
-          <section class="fading" aria-label="How support fades">
+          {!viewOnly && <section class="fading" aria-label="How support fades">
             <div class="kicker">How support fades</div>
             <ol class="fading-strip">
               {FADING.map((f) => (
@@ -139,7 +168,7 @@ export function Home() {
                 </li>
               ))}
             </ol>
-          </section>
+          </section>}
 
           {PHASES.map((ph) => (
             <section key={ph.id} class="phase">
@@ -148,15 +177,15 @@ export function Home() {
                 <span class="small muted">{ph.note}</span>
               </div>
               <ol class="path">
-                {STEPS.filter((s) => s.phase === ph.id).map((s) => {
-                  const k = STEPS.indexOf(s) + 1;
+                {path.filter((s) => s.phase === ph.id).map((s) => {
+                  const k = path.indexOf(s) + 1;
                   const upcoming = !isReleased(s.id);
                   const open = isUnlocked(app, s.id);
                   const done = !!app.done[s.id];
-                  const blocker = STEPS.slice(0, k - 1).findIndex((x) => isReleased(x.id) && !app.done[x.id]) + 1;
+                  const blocker = path.slice(0, k - 1).findIndex((x) => isReleased(x.id) && !app.done[x.id]) + 1;
                   return (
                     <Fragment key={s.id}>
-                    {s.id === 'reflect' && pageReleased('fruitFeast') && <FruitFeast />}
+                    {s.id === (viewOnly ? 'post' : 'reflect') && pageReleased('fruitFeast') && <FruitFeast />}
                     <li class={`step${done ? ' done' : ''}${upcoming ? ' upcoming' : open ? '' : ' locked'}`}>
                       <span class="step-n" aria-hidden="true">
                         {done ? '✓' : k}

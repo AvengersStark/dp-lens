@@ -61,7 +61,9 @@ export function Watch() {
   const [startedAt] = useState(() => Date.now());
 
   const step = STEPS[k];
-  const blocked = step.kind === 'prompt' && !answered.has(k);
+  // In the view-only comparison condition the pauses show the reason instead of asking for it.
+  const viewOnly = app.condition === 'view';
+  const blocked = step.kind === 'prompt' && !viewOnly && !answered.has(k);
   const last = k === STEPS.length - 1;
   let vk = k;
   while (STEPS[vk].kind === 'prompt') vk--;
@@ -76,9 +78,9 @@ export function Watch() {
       setPlaying(false);
       return;
     }
-    const id = setTimeout(next, SPEEDS[speed]);
+    const id = setTimeout(next, SPEEDS[speed] * (viewOnly && step.kind === 'prompt' ? 2.5 : 1));
     return () => clearTimeout(id);
-  }, [playing, k, blocked, last, speed]);
+  }, [playing, k, blocked, last, speed, viewOnly]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -131,17 +133,17 @@ export function Watch() {
       <DesignNote id="watch" />
       {placement && (
         <Callout tone="info" title="Your pretest says you may skip this.">
-          <p>You traced the pretest table well. You can go straight to Predict, or watch anyway.</p>
+          <p>You traced the pretest table well. You can go straight to the next step, or watch anyway.</p>
           <button
             class="btn"
             onClick={() => {
               setState({ watchSkipped: true });
               markDone('p1-watch');
               logEvent('step_done', 'p1-watch', { skipped: true });
-              location.hash = '#/predict/table';
+              location.hash = nextStep('p1-watch')!.route;
             }}
           >
-            Skip to Predict
+            Skip to {viewOnly ? nextStep('p1-watch')!.title : 'Predict'}
           </button>
         </Callout>
       )}
@@ -216,7 +218,17 @@ export function Watch() {
                 </p>
               </div>
             )}
-            {step.kind === 'prompt' && (
+            {step.kind === 'prompt' && viewOnly && (
+              <div class="question">
+                <div class="kicker">Why it works</div>
+                <p class="question-prompt">{step.q.prompt}</p>
+                <p>
+                  <b>{step.q.options.find((o) => o.correct)!.text}</b>
+                </p>
+                <p class="small muted">{step.q.options.find((o) => o.correct)!.why}</p>
+              </div>
+            )}
+            {step.kind === 'prompt' && !viewOnly && (
               <QuestionCard
                 key={k}
                 q={step.q}
@@ -248,7 +260,7 @@ export function Watch() {
               {last && !blocked && <EffortRating step="p1-watch" />}
               {last && !blocked && (
                 <button class="btn btn-primary push-right" onClick={finish}>
-                  {getState().done['p1-watch'] ? 'Go to Predict →' : 'Finish Watch → Predict'}
+                  {viewOnly ? `Finish Watch → ${nextStep('p1-watch')!.title}` : getState().done['p1-watch'] ? 'Go to Predict →' : 'Finish Watch → Predict'}
                 </button>
               )}
             </div>

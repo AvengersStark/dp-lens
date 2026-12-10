@@ -7,14 +7,34 @@ import { DesignNote } from '../components/DesignNote';
 import { Badge, Callout, PageHead } from '../components/ui';
 import { CODES, type Code, SLOTS, SLOT_LABEL, type Slot } from '../lib/codes';
 import { WATCH_QUESTIONS, FORWARD_QUESTION } from '../lib/content';
-import { demoLogs } from '../lib/demo';
+import { demoLogs, demoScores } from '../lib/demo';
 import { type LogFile, buildLogFile, parseLogFile } from '../lib/log';
-import { STEPS } from '../lib/store';
+import { ALL_STEPS } from '../lib/store';
 import { RUBRIC } from '../lib/unitcheck';
+import { SLOT_QUESTION } from '../lib/codes';
+import {
+  type LearnerRow,
+  MAX,
+  OPEN_ITEMS,
+  type OpenItem,
+  type Scores,
+  type TestData,
+  answerOf,
+  download,
+  itemScoresCsv,
+  loadRater,
+  loadScores,
+  resultsCsv,
+  saveRater,
+  saveScores,
+  scoreKey,
+  summarize,
+  totals,
+} from '../lib/scoring';
 
 type ModeFilter = 'all' | 'Watch' | 'Predict' | 'Build' | 'Write' | 'Test';
 
-const STEP_MODE = Object.fromEntries(STEPS.map((s) => [s.id, s.mode]));
+const STEP_MODE = Object.fromEntries(ALL_STEPS.map((s) => [s.id, s.mode]));
 const QUESTIONS = Object.fromEntries([...Object.values(WATCH_QUESTIONS), FORWARD_QUESTION].map((q) => [q.id, q]));
 
 interface CodeRow {
@@ -32,11 +52,12 @@ function aggregate(files: LogFile[], filter: ModeFilter) {
   let predictN = 0;
   let predictRight = 0;
   let mastered = 0;
-  const tests: { who: string; pre?: Record<string, unknown>; post?: Record<string, unknown> }[] = [];
+  const tests: LearnerRow[] = [];
+  const surveys: { who: string; condition: string; sus: number; role: string; helped: string; confusing: string }[] = [];
 
   for (const f of files) {
     const who = f.nickname;
-    const row: { who: string; pre?: Record<string, unknown>; post?: Record<string, unknown> } = { who };
+    const row: LearnerRow = { who, condition: f.condition ?? 'full' };
     let didMaster = false;
     for (const e of f.events) {
       const mode = STEP_MODE[e.step] ?? 'Other';
@@ -74,15 +95,77 @@ function aggregate(files: LogFile[], filter: ModeFilter) {
         for (const [s, v] of Object.entries(e.data.rating as Record<string, string>)) if (v !== 'same') missedInExplain[s as Slot]++;
       }
       if (e.type === 'test_submit') {
-        if (e.data.phase === 'pre') row.pre = e.data;
-        if (e.data.phase === 'post') row.post = e.data;
+        if (e.data.phase === 'pre') row.pre = e.data as unknown as TestData;
+        if (e.data.phase === 'post') row.post = e.data as unknown as TestData;
+      }
+      if (e.type === 'survey' && typeof e.data.sus === 'number') {
+        row.sus = e.data.sus;
+        surveys.push({ who, condition: row.condition, sus: e.data.sus, role: String(e.data.role ?? ''), helped: String(e.data.helped ?? ''), confusing: String(e.data.confusing ?? '') });
       }
     }
     if (didMaster) mastered++;
     tests.push(row);
   }
   const ranked = [...codes.values()].sort((a, b) => b.count - a.count || b.learners.size - a.learners.size);
-  return { ranked, questions, predictN, predictRight, mastered, tests, effort, hardest, missedInExplain };
+  return { ranked, questions, predictN, predictRight, mastered, tests, effort, hardest, missedInExplain, surveys };
+}
+
+function anchor(item: OpenItem, form: 'A' | 'B'): string {
+  if (item.startsWith('design.')) {
+    const slot = item.slice(7) as keyof (typeof RUBRIC.design)['A'];
+    return `2: ${RUBRIC.design[form][slot]} 1: right idea with a flawed detail. 0: otherwise.`;
+  }
+  return RUBRIC[item as 'explain1' | 'explain2' | 'debugFix'][form];
+}
+
+const ITEM_LABEL: Record<OpenItem, string> = {
+  explain1: 'Explain a (meaning of dp[j])',
+  explain2: 'Explain b (loop direction)',
+  debugFix: 'Debug b (fixed line)',
+  'design.state': `Design · State (${SLOT_QUESTION.state})`,
+  'design.base': `Design · Base case (${SLOT_QUESTION.base})`,
+  'design.transition': `Design · Transition (${SLOT_QUESTION.transition})`,
+  'design.order': `Design · Evaluation order (${SLOT_QUESTION.order})`,
+  'design.answer': `Design · Answer (${SLOT_QUESTION.answer})`,
+};
+
+function ScoreTest({ who, t, scores, onScore }: { who: string; t: TestData; scores: Scores; onScore: (key: string, v: number | null) => void }) {
+  const tt = totals(who, t, scores);
+  return (
+    <div class="open-answers">
+      <div class="kicker">
+        {t.phase === 'pre' ? 'Pretest' : 'Posttest'} · form {t.form} · auto-scored: Trace {t.auto?.trace ?? 0}/4, Debug line {t.auto?.debugLine ? 1 : 0}/1 · open parts {tt.scored}/{OPEN_ITEMS.length} scored
+        {tt.total !== null && ` · total ${tt.total}/${MAX.total}`}
+      </div>
+      <ol class="score-items">
+        {OPEN_ITEMS.map((item) => {
+          const key = scoreKey(who, t.phase, item);
+          const ans = answerOf(t, item);
+          const v = scores[key];
+          return (
+            <li key={item} class="score-item">
+              <div class="score-q">
+                <b>{ITEM_LABEL[item]}</b>
+              </div>
+              <div class="score-a">{ans === '' ? <span class="muted">(blank: counts as 0)</span> : item === 'debugFix' ? <code>{ans}</code> : ans}</div>
+              <div class="score-anchor small muted">Rubric: {anchor(item, t.form)}</div>
+              <div class="seg score-seg" role="group" aria-label={`Score for ${ITEM_LABEL[item]}`}>
+                {[0, 1, 2].map((x) => (
+                  <button key={x} class={v === x ? 'seg-on' : ''} aria-pressed={v === x} onClick={() => onScore(key, v === x ? null : x)}>
+                    {x}
+                  </button>
+                ))}
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}
+
+function fmt(x: number | null, d = 1) {
+  return x === null ? '—' : x.toFixed(d);
 }
 
 function pct(a: number, b: number) {
@@ -94,6 +177,15 @@ export function Teacher() {
   const [errors, setErrors] = useState<string[]>([]);
   const [filter, setFilter] = useState<ModeFilter>('all');
   const [openTests, setOpenTests] = useState<string | null>(null);
+  const [scores, setScores] = useState<Scores>(loadScores);
+  const [rater, setRater] = useState(loadRater);
+  const setScore = (key: string, v: number | null) => {
+    const next = { ...scores };
+    if (v === null) delete next[key];
+    else next[key] = v;
+    setScores(next);
+    saveScores(next);
+  };
 
   const logs = files.map((f) => f.log);
   const board = useMemo(() => aggregate(logs, filter), [files, filter]);
@@ -129,7 +221,15 @@ export function Teacher() {
           Load learner logs (.json)
           <input type="file" accept="application/json,.json" multiple onChange={(e) => load((e.target as HTMLInputElement).files)} />
         </label>
-        <button class="btn" onClick={() => setFiles((f) => [...f.filter((x) => !x.log.demo), ...demoLogs().map((log) => ({ name: `${log.nickname} (demo)`, log }))])}>
+        <button
+          class="btn"
+          onClick={() => {
+            setFiles((f) => [...f.filter((x) => !x.log.demo), ...demoLogs().map((log) => ({ name: `${log.nickname} (demo)`, log }))]);
+            const next = { ...demoScores(), ...scores };
+            setScores(next);
+            saveScores(next);
+          }}
+        >
           Load demo data
         </button>
         <button class="btn" onClick={() => setFiles((f) => [...f, { name: 'This browser', log: buildLogFile() }])}>
@@ -269,7 +369,7 @@ export function Teacher() {
                       </tr>
                     </thead>
                     <tbody>
-                      {STEPS.filter((s) => board.effort.has(s.id)).map((s) => {
+                      {ALL_STEPS.filter((s) => board.effort.has(s.id)).map((s) => {
                         const r = board.effort.get(s.id)!;
                         return (
                           <tr key={s.id}>
@@ -310,62 +410,68 @@ export function Teacher() {
           </section>
 
           <section class="card">
-            <h2 class="card-title">Unit Check</h2>
+            <div class="card-row">
+              <h2 class="card-title">Unit Check: scores by learner</h2>
+              <label class="inline-field">
+                <span>Rater</span>
+                <input
+                  value={rater}
+                  placeholder="your initials"
+                  maxLength={20}
+                  onInput={(e) => {
+                    const v = (e.target as HTMLInputElement).value;
+                    setRater(v);
+                    saveRater(v);
+                  }}
+                />
+              </label>
+            </div>
+            <p class="small muted">
+              Trace and the Debug line are scored automatically. Press <b>Score</b> to rate the open parts 0, 1 or 2 against the rubric anchors; scores are saved in this browser. Total = {MAX.total} points.
+            </p>
             <div class="svg-scroll">
               <table class="data">
                 <thead>
                   <tr>
                     <th scope="col">Learner</th>
-                    <th scope="col">Pretest form</th>
-                    <th scope="col">Trace /4</th>
-                    <th scope="col">Posttest form</th>
-                    <th scope="col">Trace /4</th>
+                    <th scope="col">Version</th>
+                    <th scope="col">Pretest</th>
+                    <th scope="col">Total /{MAX.total}</th>
+                    <th scope="col">Posttest</th>
+                    <th scope="col">Total /{MAX.total}</th>
+                    <th scope="col">SUS</th>
                     <th scope="col">Open answers</th>
                   </tr>
                 </thead>
                 <tbody>
                   {board.tests.map((r) => {
-                    const pre = r.pre as { form?: string; auto?: { trace: number }; answers?: Record<string, unknown> } | undefined;
-                    const post = r.post as typeof pre;
+                    const cell = (t?: TestData) => {
+                      if (!t) return '—';
+                      const tt = totals(r.who, t, scores);
+                      return tt.total !== null ? String(tt.total) : `${tt.auto + tt.open} + ? (${tt.scored}/${OPEN_ITEMS.length})`;
+                    };
                     return (
                       <Fragment key={r.who}>
                         <tr>
                           <td>{r.who}</td>
-                          <td>{pre?.form ?? '—'}</td>
-                          <td>{pre?.auto?.trace ?? '—'}</td>
-                          <td>{post?.form ?? '—'}</td>
-                          <td>{post?.auto?.trace ?? '—'}</td>
+                          <td>{r.condition === 'view' ? 'view-only' : 'full'}</td>
+                          <td>{r.pre ? `form ${r.pre.form}` : '—'}</td>
+                          <td>{cell(r.pre)}</td>
+                          <td>{r.post ? `form ${r.post.form}` : '—'}</td>
+                          <td>{cell(r.post)}</td>
+                          <td>{r.sus ?? '—'}</td>
                           <td>
-                            {(pre || post) && (
+                            {(r.pre || r.post) && (
                               <button class="btn btn-quiet" onClick={() => setOpenTests(openTests === r.who ? null : r.who)}>
-                                {openTests === r.who ? 'Hide' : 'Show'}
+                                {openTests === r.who ? 'Hide' : 'Score'}
                               </button>
                             )}
                           </td>
                         </tr>
                         {openTests === r.who && (
                           <tr>
-                            <td colSpan={6}>
-                              {[pre, post].map((t, k) =>
-                                t?.answers ? (
-                                  <div key={k} class="open-answers">
-                                    <div class="kicker">
-                                      {k === 0 ? 'Pretest' : 'Posttest'} · form {t.form}
-                                    </div>
-                                    <p>
-                                      <b>Explain a:</b> {String(t.answers.explain1 ?? '')} <span class="muted small">Rubric: {RUBRIC.explain1[t.form as 'A' | 'B']}</span>
-                                    </p>
-                                    <p>
-                                      <b>Explain b:</b> {String(t.answers.explain2 ?? '')} <span class="muted small">Rubric: {RUBRIC.explain2[t.form as 'A' | 'B']}</span>
-                                    </p>
-                                    {'debugFix' in t.answers && (
-                                      <p>
-                                        <b>Debug fix:</b> <code>{String(t.answers.debugFix)}</code> <span class="muted small">Rubric: {RUBRIC.debugFix[t.form as 'A' | 'B']}</span>
-                                      </p>
-                                    )}
-                                  </div>
-                                ) : null,
-                              )}
+                            <td colSpan={8}>
+                              {([r.pre, r.post] as (TestData | undefined)[]).map((t, k) => (t ? <ScoreTest key={k} who={r.who} t={t} scores={scores} onScore={setScore} /> : null))}
                             </td>
                           </tr>
                         )}
@@ -376,6 +482,84 @@ export function Teacher() {
               </table>
             </div>
             <p class="small muted">{RUBRIC.scale}</p>
+          </section>
+
+          <section class="card">
+            <h2 class="card-title">Evaluation data</h2>
+            <p class="small">
+              Learners in the <b>full</b> version use every mode; learners in the <b>view-only</b> version study the same problems as finished solutions. The table gives descriptive means for learners whose
+              two tests are fully scored. The planned analysis (an ANCOVA of the posttest with the pretest as covariate) runs on the exported file; see the evaluation plan.
+            </p>
+            <table class="data">
+              <thead>
+                <tr>
+                  <th scope="col">Version</th>
+                  <th scope="col">Learners</th>
+                  <th scope="col">Fully scored</th>
+                  <th scope="col">Pretest mean</th>
+                  <th scope="col">Posttest mean</th>
+                  <th scope="col">Mean gain</th>
+                </tr>
+              </thead>
+              <tbody>
+                {summarize(board.tests, scores).map((a) => (
+                  <tr key={a.condition}>
+                    <td>{a.condition === 'view' ? 'View-only' : 'Full DP Lens'}</td>
+                    <td>{a.n}</td>
+                    <td>{a.complete}</td>
+                    <td>{fmt(a.pre)}</td>
+                    <td>{fmt(a.post)}</td>
+                    <td>{fmt(a.gain)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <div class="controls">
+              <button class="btn btn-primary" onClick={() => download(`dplens-results-${new Date().toISOString().slice(0, 10)}.csv`, resultsCsv(board.tests, scores))}>
+                Export results (CSV, one row per learner)
+              </button>
+              <button class="btn" onClick={() => download(`dplens-item-scores-${(rater || 'rater').replace(/[^A-Za-z0-9_-]+/g, '_')}.csv`, itemScoresCsv(board.tests, scores, rater || 'rater'))}>
+                Export item scores (CSV, for a second rater)
+              </button>
+            </div>
+          </section>
+
+          <section class="card">
+            <h2 class="card-title">Usability survey (SUS)</h2>
+            {board.surveys.length === 0 ? (
+              <p class="muted small">No surveys yet.</p>
+            ) : (
+              <>
+                <p>
+                  <b>{board.surveys.length}</b> response{board.surveys.length === 1 ? '' : 's'}, mean SUS <b>{fmt(board.surveys.reduce((a, x) => a + x.sus, 0) / board.surveys.length)}</b> of 100 (about 68 is
+                  average across published studies).
+                </p>
+                <table class="data">
+                  <thead>
+                    <tr>
+                      <th scope="col">Learner</th>
+                      <th scope="col">Version</th>
+                      <th scope="col">SUS</th>
+                      <th scope="col">Role</th>
+                      <th scope="col">Helped most</th>
+                      <th scope="col">Confusing or broken</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {board.surveys.map((x, k) => (
+                      <tr key={k}>
+                        <td>{x.who}</td>
+                        <td>{x.condition === 'view' ? 'view-only' : 'full'}</td>
+                        <td>{x.sus}</td>
+                        <td>{x.role || '—'}</td>
+                        <td>{x.helped || '—'}</td>
+                        <td>{x.confusing || '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </>
+            )}
           </section>
         </>
       )}

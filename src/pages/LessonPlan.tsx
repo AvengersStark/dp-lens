@@ -117,10 +117,18 @@ const PHASES: { title: string; note: string; rows: Row[] }[] = [
         alone: 'Take it to see the parallel form.',
       },
       {
+        opensIn: 4,
+        time: '3 min',
+        activity: 'Usability survey (System Usability Scale) and two open questions; export the log',
+        app: { label: 'Rate DP Lens', href: '#/survey' },
+        teacher: 'Collects the log files and loads them into the Teacher view.',
+        alone: 'Answer honestly, then press Export log.',
+      },
+      {
         time: '2 weeks',
         activity: 'Delayed check: a new Design item and an unpublished USACO-style problem on hidden tests',
         teacher: 'Runs the delayed check.',
-        alone: 'Not part of the prototype.',
+        alone: 'Not part of the prototype; described in the evaluation plan.',
       },
     ],
   },
@@ -148,6 +156,17 @@ export function LessonPlan() {
           <p>New in this version: the Unit Check pretest and posttest, the complete knapsack, and the Teacher view.</p>
           <p class="small">The Unit Check gives no feedback. Your pretest and posttest use opposite forms, A and B. Open Teacher view and load the demo data to see the error board; the demo learners are invented, not results.</p>
           <p class="small">Reviewing alone? Turn on the reviewer pass on the Unit path to visit every activity in any order.</p>
+        </section>
+      )}
+      {STAGE >= 4 && (
+        <section class="card">
+          <h2 class="card-title">How to go through it as a reviewer</h2>
+          <ol class="small">
+            <li>On the Unit path, type a nickname and turn on the reviewer pass (it opens every step and shows a design note on each page).</li>
+            <li>Follow the table below from top to bottom; the last column says what to do alone where the class would work in pairs.</li>
+            <li>After the posttest and the survey, press Export log, open Teacher view, load the demo data and add your own log, and score one of your answers with the rubric.</li>
+            <li>To see the comparison condition of the evaluation, switch the version to View-only on the Unit path.</li>
+          </ol>
         </section>
       )}
       {PHASES.map((ph) => (
@@ -182,6 +201,51 @@ export function LessonPlan() {
           </div>
         </section>
       ))}
+      {STAGE >= 4 && (
+        <section class="card">
+          <h2 class="card-title">During the evaluation: the same week, two versions</h2>
+          <p class="small">
+            Learners are randomized within each class to the full DP Lens or the view-only version (the link carries <code>?condition=view</code>). Both versions follow the same schedule, the same
+            durations and the same pairing:
+          </p>
+          <div class="svg-scroll">
+            <table class="data lesson">
+              <thead>
+                <tr>
+                  <th scope="col">Phase</th>
+                  <th scope="col">Full DP Lens</th>
+                  <th scope="col">View-only</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Before class</td>
+                  <td>Pretest; Watch with six self-explanation questions</td>
+                  <td>Pretest; the same Watch, with each reason shown instead of asked</td>
+                </tr>
+                <tr>
+                  <td>In class</td>
+                  <td>Pairs predict cells, run the forward-loop experiment, build the card, explain it</td>
+                  <td>Pairs step through the same tables as finished solutions, with the same explanations and the forward-loop double count shown</td>
+                </tr>
+                <tr>
+                  <td>After class</td>
+                  <td>Write three transitions; Build the complete knapsack; Fruit Feast; Reflect</td>
+                  <td>Study the complete knapsack; Fruit Feast</td>
+                </tr>
+                <tr>
+                  <td>Later</td>
+                  <td colSpan={2}>The same Unit Check posttest (the other form), the survey, and the delayed check</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="small muted">
+            During the study week, breakout rooms are formed within each version, the teacher visits rooms for equal time, and the error-board debrief moves to after the delayed check. Then the
+            view-only group gets the full version.
+          </p>
+        </section>
+      )}
     </div>
   );
 }

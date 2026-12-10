@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { isReleased, pageReleased, STAGE } from '../src/lib/stage';
-import { type AppState, STEPS, isUnlocked, nextStep } from '../src/lib/store';
+import { type AppState, type Condition, STEPS, VIEW_STEPS, isUnlocked, nextStep } from '../src/lib/store';
 
-const learner = (done: AppState['done'] = {}, reviewer = false): AppState => ({
+const learner = (done: AppState['done'] = {}, reviewer = false, condition: Condition = 'full'): AppState => ({
   nickname: 'demo',
   sessionId: 'test',
   reviewer,
@@ -10,6 +10,7 @@ const learner = (done: AppState['done'] = {}, reviewer = false): AppState => ({
   done,
   watchSkipped: false,
   tests: {},
+  condition,
 });
 
 describe('staged releases', () => {
@@ -17,8 +18,8 @@ describe('staged releases', () => {
     expect(STEPS.filter((s) => isReleased(s.id, 1)).map((s) => s.id)).toEqual(['p1-watch', 'p1-predict']);
   });
 
-  it('defaults to M3', () => {
-    expect(STAGE).toBe(3);
+  it('defaults to the final version', () => {
+    expect(STAGE).toBe(4);
   });
 
   it('M2 releases its learning experience without M3 assessments', () => {
@@ -32,10 +33,11 @@ describe('staged releases', () => {
   });
 
   it('M3 adds the complete knapsack, the Unit Check and the teacher view', () => {
-    expect(STEPS.filter((s) => !isReleased(s.id, 3)).map((s) => s.id)).toEqual([]);
+    expect(STEPS.filter((s) => !isReleased(s.id, 3)).map((s) => s.id)).toEqual(['survey']);
     expect(pageReleased('teacher', 3)).toBe(true);
     expect(isUnlocked(learner({}, true), 'post', 3)).toBe(true);
     expect(nextStep('reflect', 3)?.id).toBe('post');
+    expect(nextStep('post', 3)).toBeNull();
   });
 
   it('an unreleased step never blocks the steps after it', () => {
@@ -61,5 +63,19 @@ describe('staged releases', () => {
   it('the final version opens everything in path order', () => {
     expect(STEPS.every((s) => isReleased(s.id, 4))).toBe(true);
     for (let k = 0; k + 1 < STEPS.length; k++) expect(nextStep(STEPS[k].id, 4)?.id).toBe(STEPS[k + 1].id);
+  });
+
+  it('the view-only comparison path shares the tests and the survey, and nothing to construct', () => {
+    expect(VIEW_STEPS.map((s) => s.id)).toEqual(['pre', 'p1-watch', 'v-table', 'v-array', 'v-complete', 'post', 'survey']);
+    expect(VIEW_STEPS.some((s) => ['Predict', 'Build', 'Write'].includes(s.mode))).toBe(false);
+    for (let k = 0; k + 1 < VIEW_STEPS.length; k++) expect(nextStep(VIEW_STEPS[k].id, 4, 'view')?.id).toBe(VIEW_STEPS[k + 1].id);
+  });
+
+  it('each version opens only its own steps, even with the reviewer pass', () => {
+    expect(isUnlocked(learner({}, true, 'view'), 'v-table', 4)).toBe(true);
+    expect(isUnlocked(learner({}, true, 'view'), 'p1-predict', 4)).toBe(false);
+    expect(isUnlocked(learner({}, true, 'full'), 'v-table', 4)).toBe(false);
+    expect(isUnlocked(learner({ pre: true, 'p1-watch': true }, false, 'view'), 'v-table', 4)).toBe(true);
+    expect(isUnlocked(learner({ pre: true }, false, 'view'), 'v-table', 4)).toBe(false);
   });
 });

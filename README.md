@@ -19,21 +19,28 @@ answer), and support fades across four modes:
 Plus a test mode (Unit Check, parallel forms A and B, no feedback) and a teacher
 page that merges exported logs into an error board.
 
-## Milestone 2 increment (November 15, 2026)
+## Final version (December 2026)
 
-The default release is now stage 2. Build, both 0/1 Write modes, one-array Predict,
-Explain, Reflect, and the lesson plan are open. These modes already had first
-implementations at Milestone 1; this release opens and refines them.
+The default release is now stage 4: every step is open. New in this version:
 
-- Write keeps the last five runs during a page visit, with the exact rule, loop
-  direction, pass count, and diagnosis, so learners can explain a revision.
-- Editing through the notation palette clears stale results, just like typing.
-- Switching routes resets mode-local state so table and array work cannot leak
-  into each other. Existing progress and exported logs remain in browser storage.
-- The lesson plan marks M3-only destinations, provides an M2 walkthrough, and
-  clarifies that teachers receive exported logs rather than a live stream.
+- **The comparison condition of the evaluation.** A view-only version of the unit with the
+  same problems, animation and explanations, but no prediction prompts, Build, Write or
+  feedback; it shows the finished spec card and code instead (`src/pages/Study.tsx`).
+  A study link sets it with `?condition=view`; reviewers can switch on the start page.
+  Exported logs carry the version.
+- **Rubric scoring on the Teacher view.** Every open Unit Check answer is scored 0, 1 or 2
+  next to its anchor; totals are out of 21. Two CSV exports: one row per learner (for the
+  ANCOVA) and one row per rated item with the rater's name (for Cohen's kappa).
+- **Usability survey.** The ten-item System Usability Scale and two open questions, after
+  the posttest, summarized on the Teacher view.
+- **Analysis script.** `analysis/analyze.py` (Python standard library only) runs the
+  pre-registered ANCOVA, Hedges' g and Cohen's kappa on the exported files.
+  `python3 analysis/analyze.py --simulate 36` prints a synthetic file to try it on.
+- The lesson plan has a reviewer walk-through and a table of what each version does
+  during the study week.
 
-No beta-test results or learning gains are claimed for this release.
+The demo data on the Teacher view is synthetic and has no difference between versions
+built in. No learning gains are claimed.
 
 ## Run it
 
@@ -62,7 +69,7 @@ The unit is released in stages that follow the project timeline. `STAGE` in
 | 1 (Milestone 1) | Watch, Predict (table) |
 | 2 (Milestone 2) | + Predict (one array), Build, Explain, Write (table and one array), Reflect, Lesson plan |
 | 3 (Milestone 3) | + Complete knapsack (Build, Write), Unit Check pretest and posttest, Teacher view |
-| 4 (final) | everything |
+| 4 (final) | + the view-only comparison version, the usability survey, rubric scoring and data export |
 
 `VITE_STAGE=4 npm run dev` opens everything locally without changing the default.
 
@@ -98,7 +105,7 @@ which GitHub Pages serves (Settings → Pages → Deploy from a branch → `gh-p
 | Proposal item | Status |
 |---|---|
 | Watch, Predict (0/1, table) | Done; mastery gate and three-level hints |
-| Build (0/1, table), Write (0/1, table) | First version done |
+| Build (0/1, table), Write (0/1, table) | Done |
 | One-array 0/1: Predict with item tracking, forward-loop experiment, Write | First version done |
 | Complete knapsack: Build and Write | First version done |
 | Spec card stated aloud (in class) | In-app version: Explain your spec card, with self-rating against the reference |
@@ -109,6 +116,9 @@ which GitHub Pages serves (Settings → Pages → Deploy from a branch → `gh-p
 | Minute-by-minute lesson plan | First version in the app (Lesson plan page) |
 | Reviewer support | Reviewer pass (opens every step), a 15-minute tour, a design note on each page |
 | Event log export | Done |
+| View-only comparison version for the evaluation | Done (`?condition=view`, or the switch on the start page) |
+| Rubric scoring, CSV export, analysis script | Done |
+| System Usability Scale for the beta test | Done (in-app survey) |
 | Optional Cloudflare Workers log endpoint | Not built (fallback in use: learners export a file) |
 | Optional Chinese glosses | On hold; English-only with plain-English hover definitions |
-| Instructions and Evaluation documents | Not started (weeks 7–8) |
+| Instructions and Evaluation documents | Written for the final submission (outside this repository) |

@@ -2,13 +2,15 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { downloadLog } from './lib/log';
 import { PAGE_OPENS_IN, STAGE, opensIn, pageReleased, stageLabel } from './lib/stage';
-import { type StepId, STEPS, isUnlocked, setState, useAppState } from './lib/store';
+import { type StepId, isUnlocked, pathFor, setState, useAppState } from './lib/store';
 import { Build } from './pages/Build';
 import { ExplainCard } from './pages/ExplainCard';
 import { Home } from './pages/Home';
 import { LessonPlan } from './pages/LessonPlan';
 import { Predict } from './pages/Predict';
 import { Reflect } from './pages/Reflect';
+import { Study } from './pages/Study';
+import { Survey } from './pages/Survey';
 import { Teacher } from './pages/Teacher';
 import { UnitCheck } from './pages/UnitCheck';
 import { Watch } from './pages/Watch';
@@ -28,6 +30,10 @@ const ROUTES: Record<string, { step?: StepId; page?: keyof typeof PAGE_OPENS_IN;
   '#/write/complete': { step: 'p3-write', view: () => <Write id="complete" /> },
   '#/reflect': { step: 'reflect', view: () => <Reflect /> },
   '#/check/post': { step: 'post', view: () => <UnitCheck phase="post" /> },
+  '#/survey': { step: 'survey', view: () => <Survey /> },
+  '#/study/table': { step: 'v-table', view: () => <Study id="table" /> },
+  '#/study/array': { step: 'v-array', view: () => <Study id="array" /> },
+  '#/study/complete': { step: 'v-complete', view: () => <Study id="complete" /> },
   '#/lesson': { page: 'lesson', view: () => <LessonPlan /> },
   '#/teacher': { page: 'teacher', view: () => <Teacher /> },
 };
@@ -71,9 +77,24 @@ function Gate({ step, children }: { step: StepId; children: ComponentChildren })
       </div>
     );
   }
+  const path = pathFor(app.condition);
+  const k = path.findIndex((s) => s.id === step);
+  if (k < 0) {
+    return (
+      <div class="page narrow">
+        <h1>This step belongs to the other version</h1>
+        <p>
+          DP Lens has two versions for its evaluation: the full tutor and a view-only comparison version. This page is part of the {app.condition === 'view' ? 'full tutor' : 'view-only version'}.
+          Reviewers can switch versions on the start page.
+        </p>
+        <a class="btn btn-primary" href="#/">
+          Back to the unit path
+        </a>
+      </div>
+    );
+  }
   if (!isUnlocked(app, step)) {
-    const k = STEPS.findIndex((s) => s.id === step);
-    const prev = STEPS[k - 1];
+    const prev = path[k - 1];
     return (
       <div class="page narrow">
         <h1>This step is locked</h1>
