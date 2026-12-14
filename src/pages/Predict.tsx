@@ -27,7 +27,7 @@ import { logEvent } from '../lib/log';
 import { parse } from '../lib/notation';
 import { mulberry32 } from '../lib/rng';
 import { type Run, type Spec, run } from '../lib/runner';
-import { learnerSeed, markDone, nextStep, useAppState } from '../lib/store';
+import { isDemo, learnerSeed, markDone, nextStep, useAppState } from '../lib/store';
 import { type View, cellName, classifyDeps, classifyValue, explainCell, formulaCell, hint, sources } from '../lib/tutor';
 
 type ViewKind = View;
@@ -139,6 +139,7 @@ export function Predict({ view }: { view: ViewKind }) {
         onResult={record}
         onNewTable={() => setRound((r) => r + 1)}
         streak={<Streak last3={last3} mastered={mastered || alreadyDone} />}
+        demo={isDemo() && view === '2d' && round === 0}
       />
     </div>
   );
@@ -167,6 +168,7 @@ function PredictRound({
   onResult,
   onNewTable,
   streak,
+  demo = false,
 }: {
   view: ViewKind;
   inst: Instance;
@@ -175,14 +177,17 @@ function PredictRound({
   onResult: (a: Attempt) => void;
   onNewTable: () => void;
   streak: VNode;
+  /** Demo link only: the first cell starts with the "skip" answer, which forgets the take choice. */
+  demo?: boolean;
 }) {
   const t = useMemo(() => truthTable(inst, 'zeroOne', 'atMost'), [inst]);
   const targets = useMemo(() => chooseTargets(view, inst, t, mulberry32(seed)), [inst, t, view, seed]);
   const back = useMemo(() => (view === '1d' ? run(inst, arraySpec('down'), 'zeroOne', t) : null), [inst, t, view]);
 
+  const demoCell = demo && targets[0] && targets[0].i > 0 ? targets[0] : null;
   const [k, setK] = useState(0);
-  const [value, setValue] = useState('');
-  const [deps, setDeps] = useState<number[][]>([]);
+  const [value, setValue] = useState(demoCell ? String(t[demoCell.i - 1][demoCell.j]) : '');
+  const [deps, setDeps] = useState<number[][]>(demoCell ? [[demoCell.i - 1, demoCell.j]] : []);
   const [wrongTries, setWrongTries] = useState(0);
   const [hintLevel, setHintLevel] = useState<0 | 1 | 2 | 3>(0);
   const [feedback, setFeedback] = useState<{ title: string; lines: string[] } | null>(null);

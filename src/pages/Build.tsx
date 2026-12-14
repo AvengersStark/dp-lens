@@ -11,7 +11,10 @@ import { BUILD_INSTANCES, BUILD_PROBLEMS, type Block, type BuildProblem, type Ca
 import { CODES, SLOTS, SLOT_LABEL, SLOT_QUESTION, type Slot } from '../lib/codes';
 import { logEvent } from '../lib/log';
 import { mulberry32, shuffle } from '../lib/rng';
-import { type StepId, learnerSeed, markDone, nextStep, useAppState } from '../lib/store';
+import { type StepId, isDemo, learnerSeed, markDone, nextStep, useAppState } from '../lib/store';
+
+/** Demo link only: the 0/1 card with the "reads the current row" trap in the transition slot. */
+const DEMO_CARD: Placement = { state: 's-atmost', base: 'b-zeros', transition: 't-cur', order: 'o-iup-jup', answer: 'a-nW' };
 
 const CANONICAL: Record<BuildProblem['id'], Record<Slot, string>> = {
   zo2d: { state: 's-atmost', base: 'b-zeros', transition: 't-ok', order: 'o-iup-jup', answer: 'a-nW' },
@@ -32,7 +35,7 @@ export function Build({ id }: { id: BuildProblem['id'] }) {
   const p = BUILD_PROBLEMS[id];
   const stepId: StepId = id === 'zo2d' ? 'p1-build' : 'p3-build';
   const order = useMemo(() => shuffle(mulberry32(learnerSeed(app, stepId)), p.blocks), [id]);
-  const [placement, setPlacement] = useState<Placement>({});
+  const [placement, setPlacement] = useState<Placement>(() => (isDemo() && id === 'zo2d' ? DEMO_CARD : {}));
   const [picked, setPicked] = useState<string | null>(null);
   const [result, setResult] = useState<CardResult | null>(null);
   const [runs, setRuns] = useState(0);

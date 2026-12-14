@@ -137,6 +137,19 @@ export function conditionFromUrl(): Condition | null {
   }
 }
 
+/**
+ * `?demo=1` in the link pre-fills the inputs that the walkthrough video uses (nickname,
+ * the first Predict cell, the Build card, the one-array Write formula), so the demo needs
+ * clicks only. Without it nothing is pre-filled.
+ */
+export function isDemo(): boolean {
+  try {
+    return new URLSearchParams(location.search).has('demo');
+  } catch {
+    return false;
+  }
+}
+
 function load(): AppState {
   try {
     const raw = localStorage.getItem(KEY);

@@ -15,7 +15,7 @@ import { checkInstances } from '../lib/knapsack';
 import { logEvent } from '../lib/log';
 import { NotationError, parse } from '../lib/notation';
 import type { Order, Order1D, Order2D } from '../lib/runner';
-import { type StepId, markDone, nextStep } from '../lib/store';
+import { type StepId, isDemo, markDone, nextStep } from '../lib/store';
 
 type WriteId = 'table' | 'array' | 'complete';
 
@@ -92,9 +92,11 @@ const INSTANCES = checkInstances(200);
 
 export function Write({ id }: { id: WriteId }) {
   const c = CONFIGS[id];
-  const [src, setSrc] = useState('');
+  // Demo link only: the one-array 0/1 rule with the forward loop, ready to run.
+  const demo = isDemo() && id === 'array';
+  const [src, setSrc] = useState(demo ? 'max(dp[j], dp[j-w[i]] + v[i])' : '');
   const [order2, setOrder2] = useState<Order2D>({ dims: 2, outer: 'i', iDir: 'up', jDir: 'up' });
-  const [order1, setOrder1] = useState<string>('');
+  const [order1, setOrder1] = useState<string>(demo ? 'up-w' : '');
   const [result, setResult] = useState<CheckResult | null>(null);
   const [runs, setRuns] = useState(0);
   const [attempts, setAttempts] = useState<{ run: number; formula: string; order: string; passed: number; total: number; feedback: string }[]>([]);

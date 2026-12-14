@@ -6,7 +6,7 @@ import { DesignNote } from '../components/DesignNote';
 import { Badge, Callout } from '../components/ui';
 import { clearLog, logEvent } from '../lib/log';
 import { STAGE, isReleased, opensIn, pageReleased, stageLabel } from '../lib/stage';
-import { PHASES, SUPPORT, type StepId, isUnlocked, pathFor, resetProgress, setState, useAppState } from '../lib/store';
+import { PHASES, SUPPORT, type StepId, isDemo, isUnlocked, pathFor, resetProgress, setState, useAppState } from '../lib/store';
 
 const TOUR: { href: string; label: string; text: string; step?: StepId; page?: 'lesson' | 'teacher' }[] = [
   { href: '#/lesson', label: 'Lesson plan', text: 'how the steps fit around the live class.', page: 'lesson' },
@@ -65,7 +65,7 @@ function FruitFeast() {
 
 export function Home() {
   const app = useAppState();
-  const [name, setName] = useState(app.nickname);
+  const [name, setName] = useState(app.nickname || (isDemo() ? 'reviewer' : ''));
   const [confirmReset, setConfirmReset] = useState(false);
 
   const start = (e: Event) => {
